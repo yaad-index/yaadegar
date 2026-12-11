@@ -1,4 +1,4 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { superValidate, message } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { z } from 'zod';
@@ -373,6 +373,41 @@ export const actions: Actions = {
 			// be handed (string | undefined)[] to index a copy map with.
 			archiveWarnings: (data?.warnings ?? []).flatMap((w) => (w.code ? [w.code] : []))
 		};
+	},
+
+	// Hide / show the list (#510): the list-level `active` flag. A hidden list answers
+	// givers with "no longer active"; the owner keeps the list and everything on it.
+	// The wanted state comes from the button, not from a flip of the loaded one, so a
+	// second submit from a stale page repeats the same request instead of undoing it.
+	setActive: async ({ request, locals, params }) => {
+		const fd = await request.formData();
+		const raw = String(fd.get('active') ?? '');
+		if (raw !== 'true' && raw !== 'false') return fail(400, {});
+		const active = raw === 'true';
+		const client = backendClient(locals);
+		const { error: err } = await client.PATCH('/api/v1/lists/{listId}', {
+			params: { path: { listId: params.id } },
+			body: { active }
+		});
+		if (err) {
+			return fail(400, {
+				activeError: active ? 'Could not show the list again.' : 'Could not hide the list.'
+			});
+		}
+		return { activeSaved: active };
+	},
+
+	// Delete the list (#510). The backend refuses a list that still has items, archived
+	// ones included (#487); that refusal is its own outcome so the page can offer hiding
+	// instead, rather than a generic failure.
+	deleteList: async ({ locals, params }) => {
+		const client = backendClient(locals);
+		const { error: err, response } = await client.DELETE('/api/v1/lists/{listId}', {
+			params: { path: { listId: params.id } }
+		});
+		if (!err) redirect(303, '/lists');
+		if (response.status === 409) return fail(409, { deleteListRefused: true });
+		return fail(400, { deleteListError: 'Could not delete the list.' });
 	},
 
 	unarchive: async ({ request, locals }) => {

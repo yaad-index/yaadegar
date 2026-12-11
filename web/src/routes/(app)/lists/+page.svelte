@@ -118,6 +118,12 @@
 							>
 								{list.item_count ?? 0} items
 							</span>
+							{#if list.active === false}
+								<span
+									class="mt-1 inline-block rounded-card bg-surface-alt px-2 py-0.5 font-ui text-chip text-ink-muted"
+									>Hidden</span
+								>
+							{/if}
 						</div>
 						<div class="flex shrink-0 items-center gap-3">
 							<ItemPreviewCluster

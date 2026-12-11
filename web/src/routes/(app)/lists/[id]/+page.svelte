@@ -66,6 +66,29 @@
 			? actionForm.settingsSaved
 			: undefined
 	);
+	// Hide / show and delete (#510). `active: false` is the list-level hide: givers who
+	// open the share link are told the list is no longer active, and the owner keeps
+	// everything. It is also what a refused delete points at, since the backend will
+	// not delete a list that still has items (#487).
+	const hidden = $derived(data.list.active === false);
+	const activeSaved = $derived(
+		actionForm && 'activeSaved' in actionForm ? actionForm.activeSaved : undefined
+	);
+	const deleteListRefused = $derived(
+		actionForm && 'deleteListRefused' in actionForm ? actionForm.deleteListRefused : false
+	);
+	const deleteListError = $derived(
+		actionForm && 'deleteListError' in actionForm ? actionForm.deleteListError : undefined
+	);
+	// Deleting cannot be undone, so it asks first. The answer goes to enhance's
+	// cancel(): enhance submits from its own submit listener and does not look at
+	// defaultPrevented, so preventing the event alone would not stop the request.
+	const confirmDeleteList: SubmitFunction = ({ cancel }) => {
+		if (!confirm(`Delete “${data.list.title}”? This can't be undone.`)) cancel();
+	};
+	const activeError = $derived(
+		actionForm && 'activeError' in actionForm ? actionForm.activeError : undefined
+	);
 	// superForm captures the initial form once and owns its reactivity thereafter.
 	// resetForm:false is load-bearing: the ?/preview action returns the scraped draft
 	// (name/url/image/price) as a success result, and the library default (resetForm:
@@ -242,6 +265,12 @@
 	class="font-ui text-ui text-ink-muted transition-colors hover:text-ink">← Your lists</a
 >
 <h1 class="display-list-title mt-1 font-display text-ink-heading">{data.list.title}</h1>
+{#if hidden}
+	<span
+		class="mt-2 inline-block rounded-card bg-surface-alt px-2 py-0.5 font-ui text-chip text-ink-muted"
+		>Hidden from givers</span
+	>
+{/if}
 {#if data.descriptionHtml}
 	<!-- data.descriptionHtml is sanitized server-side (renderNote: marked → sanitize-html
 	     tight allowlist); {@html} only ever touches this pre-sanitized field (#143, ADR-0006). -->
@@ -420,6 +449,41 @@
 		</div>
 	</section>
 
+	<!-- Hide / show (#510): the list-level `active` flag, which until now only the API
+	     could set. Its own form rather than a field of the settings form, because it
+	     changes what givers can reach right away and a save button that also commits
+	     it alongside a title edit would hide that. The button says which state it
+	     sets, so a resubmit from a stale page repeats the request rather than undoing
+	     it. -->
+	<section class="mt-4 rounded-card border border-line bg-surface p-4">
+		<p class="font-display text-title text-ink-heading">Hide from givers</p>
+		{#if hidden}
+			<p class="mt-1 font-ui text-ui text-ink-muted">
+				This list is hidden. Givers who open its share link are told it is no longer active. You
+				keep the list, its items and its reservations.
+			</p>
+		{:else}
+			<p class="mt-1 font-ui text-ui text-ink-muted">
+				Hiding closes the share link: givers who open it are told the list is no longer active. You
+				keep the list, its items and its reservations, and can show it again at any time.
+			</p>
+		{/if}
+		<form method="post" action="?/setActive" use:formEnhance class="mt-4">
+			<input type="hidden" name="active" value={hidden ? 'true' : 'false'} />
+			<Button type="submit" variant="secondary">{hidden ? 'Show list again' : 'Hide list'}</Button>
+		</form>
+		{#if activeError}
+			<p class="mt-2 font-ui text-ui text-red-600" role="alert">{activeError}</p>
+		{/if}
+		<div role="status">
+			{#if activeSaved !== undefined && !activeError}
+				<p class="mt-2 font-ui text-ui text-green">
+					{activeSaved ? 'The list is visible to givers again.' : 'The list is hidden from givers.'}
+				</p>
+			{/if}
+		</div>
+	</section>
+
 	<!-- Import / export: back up or move the item catalog (#26). It never includes
 	     who reserved — items only. -->
 	<section class="mt-4 rounded-card border border-line bg-surface p-4">
@@ -490,6 +554,38 @@
 			>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
+	</section>
+
+	<!-- Delete (#510). Last on the tab, as the one step that cannot be undone. The
+	     backend refuses a list that still has items, and a list with items is the case
+	     hiding exists for, so a refusal offers that right where it lands. -->
+	<section class="mt-4 rounded-card border border-line bg-surface p-4">
+		<p class="font-display text-title text-ink-heading">Delete list</p>
+		<p class="mt-1 font-ui text-ui text-ink-muted">
+			A list can be deleted only when it has no items, archived ones included. To stop givers
+			reaching a list you want to keep, hide it instead.
+		</p>
+		<form method="post" action="?/deleteList" use:formEnhance={confirmDeleteList} class="mt-4">
+			<Button type="submit" variant="secondary">Delete list</Button>
+		</form>
+		{#if deleteListRefused}
+			<div class="mt-2" role="alert">
+				<p class="font-ui text-ui text-red-600">
+					This list still has items, so it was not deleted.{hidden
+						? ' It is already hidden from givers.'
+						: ''}
+				</p>
+			</div>
+			{#if !hidden}
+				<form method="post" action="?/setActive" use:formEnhance class="mt-2">
+					<input type="hidden" name="active" value="false" />
+					<Button type="submit" variant="secondary">Hide it instead</Button>
+				</form>
+			{/if}
+		{/if}
+		{#if deleteListError}
+			<p class="mt-2 font-ui text-ui text-red-600" role="alert">{deleteListError}</p>
+		{/if}
 	</section>
 {:else}
 	<!-- Share panel on a rose tint. The selectable input is always the fallback (works with
