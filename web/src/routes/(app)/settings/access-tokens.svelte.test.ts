@@ -4,6 +4,18 @@ import { render, screen, within, fireEvent } from '@testing-library/svelte';
 import Page from './+page.svelte';
 import type { PageData, ActionData } from './$types';
 
+type Submit = (input: { cancel: () => void }) => unknown;
+const submits = new Map<string, Submit>();
+
+vi.mock('$app/forms', () => ({
+	enhance: (form: HTMLFormElement, submit?: Submit) => {
+		if (submit) submits.set(form.getAttribute('action') ?? '', submit);
+		return { destroy() {} };
+	},
+	applyAction: async () => {},
+	deserialize: (s: string) => JSON.parse(s)
+}));
+
 // #397 (ADR-0016 §4, §7): what a person can see in the Access tokens section of
 // Settings — the new token shown once, each token's state and dates, the way back
 // in when creation needs a recent sign-in, and the reset and password-change notes.
@@ -160,23 +172,27 @@ describe('copying a new token (ADR-0016 §7)', () => {
 	});
 });
 
+// The confirm is answered through enhance's cancel() (#513): enhance submits from
+// its own listener whatever the event's defaultPrevented says, so the submit
+// callback the revoke form hands to enhance is what this captures and drives.
 describe('revoking a token asks first', () => {
 	afterEach(() => vi.unstubAllGlobals());
 
 	it.each([
 		[false, true],
 		[true, false]
-	])('confirm answered %s → submit prevented: %s', async (answer, prevented) => {
+	])('confirm answered %s → cancelled: %s', (answer, cancelled) => {
 		const confirm = vi.fn().mockReturnValue(answer);
 		vi.stubGlobal('confirm', confirm);
+		submits.clear();
 		render(Page, {
 			props: { data: data({ tokens: [token({ name: 'Old laptop' })] }), form: null as ActionData }
 		});
-		const form = section()
-			.getByRole('button', { name: 'Revoke' })
-			.closest('form') as HTMLFormElement;
-		const allowed = await fireEvent.submit(form);
+		const submit = submits.get('?/revokeToken');
+		expect(submit).toBeDefined();
+		const cancel = vi.fn();
+		submit!({ cancel });
 		expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Old laptop'));
-		expect(allowed).toBe(!prevented);
+		expect(cancel).toHaveBeenCalledTimes(cancelled ? 1 : 0);
 	});
 });

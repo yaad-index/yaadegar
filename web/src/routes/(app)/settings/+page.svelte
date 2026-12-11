@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -52,12 +53,18 @@
 		}
 	}
 
-	// Revoking cannot be undone, so it asks first.
-	function confirmRevoke(e: SubmitEvent, name: string) {
-		if (!confirm(`Revoke “${name}”? Anything using it stops working, and this can't be undone.`)) {
-			e.preventDefault();
-		}
-	}
+	// Revoking cannot be undone, so it asks first. The answer goes to enhance's
+	// cancel(): enhance submits from its own submit listener and does not look at
+	// defaultPrevented, so preventing the event alone would not stop the request.
+	const confirmRevoke =
+		(name: string): SubmitFunction =>
+		({ cancel }) => {
+			if (
+				!confirm(`Revoke “${name}”? Anything using it stops working, and this can't be undone.`)
+			) {
+				cancel();
+			}
+		};
 	const activeTokenCount = $derived(data.tokens.filter((t) => t.active).length);
 </script>
 
@@ -404,9 +411,8 @@
 							<form
 								method="post"
 								action="?/revokeToken"
-								use:enhance
+								use:enhance={confirmRevoke(t.name)}
 								class="mt-3"
-								onsubmit={(e) => confirmRevoke(e, t.name)}
 							>
 								<input type="hidden" name="id" value={t.id} />
 								<button
