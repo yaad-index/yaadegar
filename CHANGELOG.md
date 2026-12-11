@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.28.0](https://github.com/yaad-index/yaadegar/compare/yaadegar-v0.27.1...yaadegar-v0.28.0) (2026-12-11)
+
+
+### Features
+
+* **web:** hide, show or delete a list from its settings ([#512](https://github.com/yaad-index/yaadegar/issues/512)) ([014d9dc](https://github.com/yaad-index/yaadegar/commit/014d9dc3b9e55e3d3f792c07eba6160a25831804))
+
+
+### Bug Fixes
+
+* **lists:** refuse to delete a list that still has items ([#507](https://github.com/yaad-index/yaadegar/issues/507)) ([07abc41](https://github.com/yaad-index/yaadegar/commit/07abc41449d2ff0283c5f99fdb3cb43ca612c304)), closes [#487](https://github.com/yaad-index/yaadegar/issues/487)
+* **web:** a dismissed revoke confirm no longer revokes the token ([#514](https://github.com/yaad-index/yaadegar/issues/514)) ([96c4d62](https://github.com/yaad-index/yaadegar/commit/96c4d6287f988a0a986b25673155cc21e8eb6714)), closes [#513](https://github.com/yaad-index/yaadegar/issues/513)
+
 ## [0.27.1](https://github.com/yaad-index/yaadegar/compare/yaadegar-v0.27.0...yaadegar-v0.27.1) (2026-10-21)
 
 
