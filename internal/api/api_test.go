@@ -397,8 +397,13 @@ func TestListsAndItemsCRUD(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode, "body: %s", body)
 	assert.Equal(t, 1999, decode[gen.Item](t, body).Price.AmountMinor)
 
-	// Delete the item, then the list.
+	// Delete one item: the list still has the other, so it cannot be deleted yet
+	// (#487). Delete that one too, and the list goes.
 	resp, _ = h.req(http.MethodDelete, "/api/v1/items/"+*itemID, host, tok, nil)
+	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
+	resp, _ = h.req(http.MethodDelete, "/api/v1/lists/"+listID, host, tok, nil)
+	assert.Equal(t, http.StatusConflict, resp.StatusCode)
+	resp, _ = h.req(http.MethodDelete, "/api/v1/items/"+*(*page.Items)[1].Id, host, tok, nil)
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
 	resp, _ = h.req(http.MethodDelete, "/api/v1/lists/"+listID, host, tok, nil)
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)

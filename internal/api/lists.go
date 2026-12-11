@@ -285,6 +285,12 @@ func (s *Server) DeleteList(ctx context.Context, req gen.DeleteListRequestObject
 				NotFoundApplicationProblemPlusJSONResponse: notFound("list not found"),
 			}, nil
 		}
+		if errors.Is(err, storage.ErrListNotEmpty) {
+			return gen.DeleteList409ApplicationProblemPlusJSONResponse{
+				ConflictApplicationProblemPlusJSONResponse: conflict(
+					"the list still has items; delete them first, or hide the list from givers by setting active to false"),
+			}, nil
+		}
 		return nil, err
 	}
 	return gen.DeleteList204Response{}, nil

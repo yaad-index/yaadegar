@@ -779,11 +779,17 @@ paths:
       operationId: deleteList
       tags: [lists]
       summary: Delete a list
+      description: >
+        Deletes an empty list. A list that still has items, archived ones
+        included, is refused with 409 and left as it was: delete or move its
+        items first, or hide the list from givers instead by setting `active`
+        to false (PATCH), which keeps everything on it.
       responses:
         "204": { description: Deleted. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /api/v1/lists/{listId}/items:
     parameters:
