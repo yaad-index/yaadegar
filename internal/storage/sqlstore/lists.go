@@ -335,10 +335,17 @@ func (r listRepo) Update(ctx context.Context, l storage.List) (storage.List, err
 	return r.Get(ctx, l.ID)
 }
 
-// Delete removes the list and its ownership rows. The list_owners delete is scoped
-// through this tenant's lists so a foreign list id can never touch another tenant's
-// rows; it also backs the FK cascade for the SQLite dialect (which runs without
-// foreign-key enforcement).
+// Delete removes an empty list and its ownership rows. A list that still has
+// items, archived ones included, is refused with ErrListNotEmpty and left as it
+// was (#487): items, and the reservations and pledges on them, belong to the list,
+// and deleting the list alone would strand them where nothing can reach them.
+//
+// The emptiness check is part of the DELETE statement rather than a read before
+// it, so an item added between a check and the delete cannot slip through.
+//
+// The list_owners delete runs only once this tenant's list is known to be gone,
+// so a foreign list id never touches another tenant's rows; it also backs the FK
+// cascade for the SQLite dialect (which runs without foreign-key enforcement).
 func (r listRepo) Delete(ctx context.Context, id string) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -346,18 +353,32 @@ func (r listRepo) Delete(ctx context.Context, id string) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if _, err := tx.ExecContext(ctx, r.rb(
-		`DELETE FROM list_owners
-		  WHERE list_id IN (SELECT id FROM lists WHERE tenant_id = ? AND id = ?)`),
-		r.tenantID, id); err != nil {
-		return err
-	}
 	res, err := tx.ExecContext(ctx, r.rb(
-		`DELETE FROM lists WHERE tenant_id = ? AND id = ?`), r.tenantID, id)
+		`DELETE FROM lists
+		  WHERE tenant_id = ? AND id = ?
+		    AND NOT EXISTS (SELECT 1 FROM items WHERE tenant_id = ? AND list_id = ?)`),
+		r.tenantID, id, r.tenantID, id)
 	if err != nil {
 		return err
 	}
-	if err := expectOne(res); err != nil {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		var exists int
+		if err := tx.QueryRowContext(ctx, r.rb(
+			`SELECT COUNT(*) FROM lists WHERE tenant_id = ? AND id = ?`),
+			r.tenantID, id).Scan(&exists); err != nil {
+			return err
+		}
+		if exists > 0 {
+			return storage.ErrListNotEmpty
+		}
+		return storage.ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx, r.rb(
+		`DELETE FROM list_owners WHERE list_id = ?`), id); err != nil {
 		return err
 	}
 	return tx.Commit()
