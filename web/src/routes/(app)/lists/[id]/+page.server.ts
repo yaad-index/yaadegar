@@ -1,4 +1,4 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { superValidate, message } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { z } from 'zod';
@@ -395,6 +395,19 @@ export const actions: Actions = {
 			});
 		}
 		return { activeSaved: active };
+	},
+
+	// Delete the list (#510). The backend refuses a list that still has items, archived
+	// ones included (#487); that refusal is its own outcome so the page can offer hiding
+	// instead, rather than a generic failure.
+	deleteList: async ({ locals, params }) => {
+		const client = backendClient(locals);
+		const { error: err, response } = await client.DELETE('/api/v1/lists/{listId}', {
+			params: { path: { listId: params.id } }
+		});
+		if (!err) redirect(303, '/lists');
+		if (response.status === 409) return fail(409, { deleteListRefused: true });
+		return fail(400, { deleteListError: 'Could not delete the list.' });
 	},
 
 	unarchive: async ({ request, locals }) => {

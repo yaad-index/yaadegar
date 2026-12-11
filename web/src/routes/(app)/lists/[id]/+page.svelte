@@ -74,6 +74,18 @@
 	const activeSaved = $derived(
 		actionForm && 'activeSaved' in actionForm ? actionForm.activeSaved : undefined
 	);
+	const deleteListRefused = $derived(
+		actionForm && 'deleteListRefused' in actionForm ? actionForm.deleteListRefused : false
+	);
+	const deleteListError = $derived(
+		actionForm && 'deleteListError' in actionForm ? actionForm.deleteListError : undefined
+	);
+	// Deleting cannot be undone, so it asks first. The answer goes to enhance's
+	// cancel(): enhance submits from its own submit listener and does not look at
+	// defaultPrevented, so preventing the event alone would not stop the request.
+	const confirmDeleteList: SubmitFunction = ({ cancel }) => {
+		if (!confirm(`Delete “${data.list.title}”? This can't be undone.`)) cancel();
+	};
 	const activeError = $derived(
 		actionForm && 'activeError' in actionForm ? actionForm.activeError : undefined
 	);
@@ -542,6 +554,38 @@
 			>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
+	</section>
+
+	<!-- Delete (#510). Last on the tab, as the one step that cannot be undone. The
+	     backend refuses a list that still has items, and a list with items is the case
+	     hiding exists for, so a refusal offers that right where it lands. -->
+	<section class="mt-4 rounded-card border border-line bg-surface p-4">
+		<p class="font-display text-title text-ink-heading">Delete list</p>
+		<p class="mt-1 font-ui text-ui text-ink-muted">
+			A list can be deleted only when it has no items, archived ones included. To stop givers
+			reaching a list you want to keep, hide it instead.
+		</p>
+		<form method="post" action="?/deleteList" use:formEnhance={confirmDeleteList} class="mt-4">
+			<Button type="submit" variant="secondary">Delete list</Button>
+		</form>
+		{#if deleteListRefused}
+			<div class="mt-2" role="alert">
+				<p class="font-ui text-ui text-red-600">
+					This list still has items, so it was not deleted.{hidden
+						? ' It is already hidden from givers.'
+						: ''}
+				</p>
+			</div>
+			{#if !hidden}
+				<form method="post" action="?/setActive" use:formEnhance class="mt-2">
+					<input type="hidden" name="active" value="false" />
+					<Button type="submit" variant="secondary">Hide it instead</Button>
+				</form>
+			{/if}
+		{/if}
+		{#if deleteListError}
+			<p class="mt-2 font-ui text-ui text-red-600" role="alert">{deleteListError}</p>
+		{/if}
 	</section>
 {:else}
 	<!-- Share panel on a rose tint. The selectable input is always the fallback (works with
