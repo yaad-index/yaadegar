@@ -126,7 +126,8 @@ describe('live regions exist before they have anything to say (#428)', () => {
 
 		it('renders its status regions empty before any action', () => {
 			render(Page, { props: { data: listData(false), form: null } });
-			expect(regions()).toHaveLength(3);
+			// Settings saved, hide/show (#510), import.
+			expect(regions()).toHaveLength(4);
 			for (const region of regions()) expect(region.textContent?.trim()).toBe('');
 		});
 
@@ -137,6 +138,17 @@ describe('live regions exist before they have anything to say (#428)', () => {
 			await rerender({ data: listData(), form: { settingsSaved: true } as ActionData });
 
 			expect(before.filter((el) => el.textContent?.includes('Settings saved.'))).toHaveLength(1);
+		});
+
+		it('writes the hide confirmation into the region that was already there', async () => {
+			const { rerender } = render(Page, { props: { data: listData(), form: null } });
+			const before = regions();
+
+			await rerender({ data: listData(), form: { activeSaved: false } as ActionData });
+
+			expect(
+				before.filter((el) => el.textContent?.includes('The list is hidden from givers.'))
+			).toHaveLength(1);
 		});
 
 		it('writes the import count into the region that was already there', async () => {
