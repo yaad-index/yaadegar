@@ -42,6 +42,10 @@ var (
 	// floor, so the rule holds for every API client rather than for the surfaces that
 	// happen to check first.
 	ErrInvalidListTitle = errors.New("storage: invalid list title")
+	// ErrListNotEmpty is returned by ListRepo.Delete for a list that still has
+	// items, archived ones included (#487). The list and everything on it are left
+	// as they were.
+	ErrListNotEmpty = errors.New("storage: list not empty")
 )
 
 // Driver selects a backing database.

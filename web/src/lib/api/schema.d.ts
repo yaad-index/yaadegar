@@ -490,7 +490,10 @@ export interface paths {
         get: operations["getList"];
         put?: never;
         post?: never;
-        /** Delete a list */
+        /**
+         * Delete a list
+         * @description Deletes an empty list. A list that still has items, archived ones included, is refused with 409 and left as it was: delete or move its items first, or hide the list from givers instead by setting `active` to false (PATCH), which keeps everything on it.
+         */
         delete: operations["deleteList"];
         options?: never;
         head?: never;
@@ -2395,6 +2398,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     updateList: {
